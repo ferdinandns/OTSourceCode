@@ -311,7 +311,6 @@ function Footer({
 }: {
   lastUpdated: Date | null; activeTab: TabType; error: string | null
 }) {
-  // const text = `📢 Menampilkan data ${activeTab === "RM" ? "Diversifikasi Raw Material" : "Diversifikasi Packaging Material"} — Update terakhir: ${lastUpdated?.toLocaleTimeString("id-ID") ?? "memuat..."}`
 
   return (
     <footer className="flex-shrink-0 bg-blue-900/40 border-t border-white/10">

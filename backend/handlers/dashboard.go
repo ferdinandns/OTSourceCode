@@ -76,8 +76,10 @@ type DashboardPMTable struct {
 }
 
 type CardStat struct {
-	Released int `json:"released"`
-	Total    int `json:"total"`
+	Released     int `json:"released"`
+	Rejected     int `json:"rejected"`
+	BelumRelease int `json:"belumRelease"`
+	Total        int `json:"total"`
 }
 
 type DashboardRMRow struct {
@@ -531,18 +533,18 @@ type pmSummaryResult struct {
 func (h *DashboardHandler) getRMSummary(ctx context.Context, from, to time.Time) (rmSummaryResult, error) {
 	result := rmSummaryResult{}
 
-	err := h.db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM diversifikasi_rm
-		WHERE deleted_at IS NULL AND parent_id IS NULL
-		  AND created_at >= $1 AND created_at <= $2`,
-		from, to,
-	).Scan(&result.totalDivers)
-	if err != nil {
-		return result, err
-	}
 	rows, err := h.db.QueryContext(ctx, `
-		SELECT id, COALESCE(rm_status,''), COALESCE(scale_up_status,'')
-		FROM diversifikasi_rm
+		SELECT
+			id,
+			COALESCE(rm_status,''),
+			COALESCE(scale_up_status,''),
+			COALESCE(
+				(SELECT json_agg(COALESCE(p.stabtest_status,''))
+				 FROM diversifikasi_produk p
+				 WHERE p.diversifikasi_rm_id = rm.id),
+				'[]'::json
+			)
+		FROM diversifikasi_rm rm
 		WHERE deleted_at IS NULL AND parent_id IS NULL
 		  AND created_at >= $1 AND created_at <= $2`,
 		from, to,
@@ -552,64 +554,107 @@ func (h *DashboardHandler) getRMSummary(ctx context.Context, from, to time.Time)
 	}
 	defer rows.Close()
 
-	type rmStatRow struct {
-		id            int
+	type rmRow struct {
 		rmStatus      string
 		scaleUpStatus string
+		productStatus []string
 	}
-	var statRows []rmStatRow
-	rmReleasedCount := 0
-	scaleUpReleasedCount := 0
+	var statRows []rmRow
 	for rows.Next() {
-		var r rmStatRow
-		if err := rows.Scan(&r.id, &r.rmStatus, &r.scaleUpStatus); err != nil {
+		var id int
+		var r rmRow
+		var productsJSON []byte
+		if err := rows.Scan(&id, &r.rmStatus, &r.scaleUpStatus, &productsJSON); err != nil {
 			continue
 		}
+		_ = json.Unmarshal(productsJSON, &r.productStatus)
 		statRows = append(statRows, r)
-		if r.rmStatus == "Release" {
-			rmReleasedCount++
-		}
-		if r.scaleUpStatus == "Release" {
-			scaleUpReleasedCount++
-		}
 	}
 	if err := rows.Err(); err != nil {
 		return result, err
 	}
 	total := len(statRows)
+	result.totalDivers = total
 
-	labscaleTotalProducts := 0
-	labscaleReleasedProducts := 0
-	for _, sr := range statRows {
-		products, _, err := h.getRMProducts(ctx, sr.id)
-		if err != nil {
-			continue
+	var analisa, labscale, scaleUp CardStat
+	analisa.Total, labscale.Total, scaleUp.Total = total, total, total
+
+	labscaleResult := func(st []string) string {
+		if len(st) == 0 {
+			return ""
 		}
-		for _, p := range products {
-			labscaleTotalProducts++
-			if p.Status == "Release" {
-				labscaleReleasedProducts++
+		hasRelease, hasReject, hasProgress := false, false, false
+		for _, s := range st {
+			switch s {
+			case "Release":
+				hasRelease = true
+			case "Reject":
+				hasReject = true
+			default:
+				hasProgress = true
+			}
+		}
+		if hasRelease {
+			return "Release"
+		}
+		if hasReject {
+			return "Reject"
+		}
+		if hasProgress {
+			return "On Progress"
+		}
+		return ""
+	}
+
+	for _, r := range statRows {
+		switch r.rmStatus {
+		case "Release":
+			analisa.Released++
+		case "Reject":
+			analisa.Rejected++
+		default:
+			analisa.BelumRelease++
+		}
+
+		lsStatus := labscaleResult(r.productStatus)
+		switch {
+		case lsStatus == "Release":
+			labscale.Released++
+		case lsStatus == "Reject":
+			labscale.Rejected++
+		case lsStatus == "On Progress":
+			labscale.BelumRelease++
+		default:
+			if r.rmStatus == "Reject" {
+				labscale.Rejected++
+			} else {
+				labscale.BelumRelease++
+			}
+		}
+
+		switch r.scaleUpStatus {
+		case "Release":
+			scaleUp.Released++
+		case "Reject":
+			scaleUp.Rejected++
+		default:
+			if r.rmStatus == "Reject" || lsStatus == "Reject" {
+				scaleUp.Rejected++
+			} else {
+				scaleUp.BelumRelease++
 			}
 		}
 	}
-	result.analisaRM = CardStat{Released: rmReleasedCount, Total: total}
-	result.statusLabscale = CardStat{Released: labscaleReleasedProducts, Total: labscaleTotalProducts}
-	result.statusScaleUp = CardStat{Released: scaleUpReleasedCount, Total: total}
+
+	result.analisaRM = analisa
+	result.statusLabscale = labscale
+	result.statusScaleUp = scaleUp
 	return result, nil
 }
 
 func (h *DashboardHandler) getPMSummary(ctx context.Context, from, to time.Time) (pmSummaryResult, error) {
 	result := pmSummaryResult{}
 
-	err := h.db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM diversifikasi_pm
-		WHERE deleted_at IS NULL AND parent_id IS NULL
-		  AND created_at >= $1 AND created_at <= $2`,
-		from, to,
-	).Scan(&result.totalDivers)
-	if err != nil {
-		return result, err
-	}
 	rows, err := h.db.QueryContext(ctx, `
 		SELECT COALESCE(pm_hasil_analisa,''), COALESCE(trial_hasil_final,'')
 		FROM diversifikasi_pm
@@ -622,8 +667,7 @@ func (h *DashboardHandler) getPMSummary(ctx context.Context, from, to time.Time)
 	}
 	defer rows.Close()
 
-	pmReleasedCount := 0
-	trialMSCount := 0
+	var analisa, trial CardStat
 	total := 0
 	for rows.Next() {
 		var pmStatus, trialHasil string
@@ -631,18 +675,36 @@ func (h *DashboardHandler) getPMSummary(ctx context.Context, from, to time.Time)
 			continue
 		}
 		total++
-		if pmStatus == "Release" {
-			pmReleasedCount++
+
+		switch pmStatus {
+		case "Release":
+			analisa.Released++
+		case "Reject":
+			analisa.Rejected++
+		default:
+			analisa.BelumRelease++
 		}
-		if trialHasil == "MS" {
-			trialMSCount++
+
+		switch trialHasil {
+		case "MS":
+			trial.Released++
+		case "TMS":
+			trial.Rejected++
+		default:
+			if pmStatus == "Reject" {
+				trial.Rejected++
+			} else {
+				trial.BelumRelease++
+			}
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return result, err
 	}
-	result.analisaPM = CardStat{Released: pmReleasedCount, Total: total}
-	result.statusTrial = CardStat{Released: trialMSCount, Total: total}
+	analisa.Total, trial.Total = total, total
+	result.totalDivers = total
+	result.analisaPM = analisa
+	result.statusTrial = trial
 	return result, nil
 }
 

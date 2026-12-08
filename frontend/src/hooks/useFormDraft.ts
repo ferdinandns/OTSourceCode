@@ -52,7 +52,6 @@ export function useFormDraft<T>(
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, form, debounceMs])
 
   useEffect(() => {
@@ -60,7 +59,6 @@ export function useFormDraft<T>(
     return () => {
       flushNow()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active])
 
   useEffect(() => {
@@ -71,7 +69,6 @@ export function useFormDraft<T>(
       window.removeEventListener("beforeunload", flushNow)
       window.removeEventListener("pagehide", flushNow)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active])
 }
 

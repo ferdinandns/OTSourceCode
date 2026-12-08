@@ -63,7 +63,6 @@ func (h *VideotronHandler) GetVideotron(c *gin.Context) {
 func (h *VideotronHandler) fetchRMSection(ctx context.Context) VideotronSection {
 	section := VideotronSection{}
 
-	// Stats
 	_ = h.db.QueryRowContext(ctx, `
 		SELECT
 			COUNT(*),
@@ -73,7 +72,6 @@ func (h *VideotronHandler) fetchRMSection(ctx context.Context) VideotronSection 
 	`).Scan(&section.TotalDivers, &section.Analisa.Released)
 	section.Analisa.Total = section.TotalDivers
 
-	// Scale up stats
 	_ = h.db.QueryRowContext(ctx, `
 		SELECT COUNT(*) FILTER (WHERE scale_up_status = 'Release')
 		FROM diversifikasi_rm
@@ -81,7 +79,6 @@ func (h *VideotronHandler) fetchRMSection(ctx context.Context) VideotronSection 
 	`).Scan(&section.StatusTrial.Released)
 	section.StatusTrial.Total = section.TotalDivers
 
-	// Labscale stats
 	_ = h.db.QueryRowContext(ctx, `
 		SELECT
 			COUNT(*),
@@ -91,7 +88,6 @@ func (h *VideotronHandler) fetchRMSection(ctx context.Context) VideotronSection 
 		WHERE rm.deleted_at IS NULL AND rm.parent_id IS NULL
 	`).Scan(&section.StatusLabscale.Total, &section.StatusLabscale.Released)
 
-	// Rows
 	rows, err := h.db.QueryContext(ctx, `
 		SELECT id, nomor_rm, nama_material, manufacture, no_batch_material,
 		       status_project, COALESCE(rm_status, ''), updated_at

@@ -391,10 +391,8 @@ function ProductListEditor({ products, onChange, canEditProd, onSaveProduk, refr
   const upd = (i: number, field: keyof DiversifikasiProduk, val: string) => {
     const next = [...products]
     if (field === "produkTglKirimQC" || field === "produkTglKeluarHasil") {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       ;(next[i] as any)[field] = val ? val : null
     } else {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       ;(next[i] as any)[field] = val
     }
     onChange(next)

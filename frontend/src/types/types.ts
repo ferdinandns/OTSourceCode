@@ -4,7 +4,6 @@ export type StatusProject = "Done" | "Drop" | "On Progress"
 export type JenisScaleUp = "Pilot Scale" | "Commercial Scale"
 export type Division = "Admin" | "CPro" | "QC" | "TS" | "Andev"
 
-// Master Item
 export interface MasterItem {
   id: number
   kodeItem: string
@@ -17,7 +16,6 @@ export interface MasterProduct {
   kodeProduk: string
 }
 
-// Diversifikasi RM
 export interface DiversifikasiProduk {
   id?: number
   diversifikasiRmId?: number
@@ -46,7 +44,6 @@ export interface DiversifikasiRM {
   parentId?: number | null
   statusProject: StatusProject | ""
 
-  // Informasi Umum
   tglKirimCPro: string | null
   tglTerimaTS: string | null
   kodeItem: string
@@ -54,7 +51,6 @@ export interface DiversifikasiRM {
   manufacture: string
   noBatchMaterial: string
 
-  // Raw Material
   rmTglKirimQC: string | null
   rmTglKeluarHasilAnalisa: string | null
   rmFisik: HasilAnalisa | ""
@@ -64,13 +60,11 @@ export interface DiversifikasiRM {
   rmCekKarakteristik: HasilAnalisa | ""
   rmStatus: StatusRM | ""
 
-  // Andev
   perluAnalisaAndev: "Yes" | "No" | ""
   andevKimia: HasilAnalisa | ""
   andevVerifikasiMA: HasilAnalisa | ""
   andevStatus: StatusRM | ""
 
-  // Scale Up
   scaleUpKodeProduk: string
   noBatchScaleUp: string
   scaleUpStatus: StatusRM | ""
@@ -84,7 +78,6 @@ export interface DiversifikasiRM {
   revisions?: DiversifikasiRM[]
 }
 
-// Diversifikasi PM
 export interface DiversifikasiProdukPM {
   id?: number
   diversifikasiPmId?: number
@@ -114,20 +107,17 @@ export interface DiversifikasiPM {
   parentId?: number | null
   statusProject: StatusProject | ""
 
-  // Informasi Umum
   tglPenerimaan: string | null
   kodeItem: string
   namaMaterial: string
   manufacture: string
   noBatchMaterial: string
 
-  // Packaging Material
   pmTglAnalisa: string | null
   pmTglReport: string | null
   pmHasilAnalisa: StatusRM | ""
   pmKeterangan: string
 
-  // Trial Mesin
   trialKodeProduk: string
   trialNoBatch: string
   trialHasilFinal: HasilAnalisa | ""
@@ -138,7 +128,6 @@ export interface DiversifikasiPM {
   revisions?: DiversifikasiPM[]
 }
 
-// User
 export interface User {
   id: number
   name: string

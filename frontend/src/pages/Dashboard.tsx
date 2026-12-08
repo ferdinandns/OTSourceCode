@@ -8,6 +8,8 @@ type TabType = "RM" | "PM"
 
 interface CardStat {
   released: number
+  rejected: number
+  belumRelease: number
   total: number
 }
 
@@ -708,18 +710,33 @@ function StatCard({ title, stat, icon, accent, isTotal = false, totalValue }: {
     <div className="relative bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-5 overflow-hidden transition-colors">
       <div className="absolute top-0 right-0 w-28 h-28 rounded-bl-full opacity-[0.07]" style={{ background: accent }} />
       <div className="flex items-start justify-between">
-        <div>
+        <div className="min-w-0">
           <p className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-2">{title}</p>
           {isTotal ? (
             <p className="text-3xl font-black text-gray-900 dark:text-gray-50 leading-none">{totalValue ?? 0}</p>
           ) : (
             <div className="flex items-baseline gap-1.5">
-              <p className="text-3xl font-black leading-none" style={{ color: accent }}>{stat?.released ?? 0}</p>
+              <p className="text-3xl font-black leading-none" style={{ color: accent }}>
+                {(stat?.released ?? 0) + (stat?.rejected ?? 0)}
+              </p>
               <p className="text-lg font-bold text-gray-300 dark:text-gray-600">/{stat?.total ?? 0}</p>
             </div>
           )}
           {!isTotal && stat && (
-            <p className="mt-1.5 text-[11px] text-gray-400">{stat.total - stat.released} belum release</p>
+            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-semibold">
+              <span className="inline-flex items-center gap-1 text-green-700 dark:text-green-400">
+                <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
+                {stat.released} Release
+              </span>
+              <span className="inline-flex items-center gap-1 text-red-700 dark:text-red-400">
+                <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                {stat.rejected} Reject
+              </span>
+              {/* <span className="inline-flex items-center gap-1 text-gray-500 dark:text-gray-400">
+                <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
+                {stat.belumRelease} Belum Release
+              </span> */}
+            </div>
           )}
           {isTotal && (
             <p className="mt-1.5 text-[11px] text-gray-400">Total seluruh data</p>
