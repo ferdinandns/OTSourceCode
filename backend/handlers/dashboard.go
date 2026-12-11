@@ -90,7 +90,7 @@ type DashboardRMRow struct {
 	NoBatchMaterial string              `json:"noBatchMaterial"`
 	StatusProject   string              `json:"statusProject"`
 	HasilRM         string              `json:"hasilRM"`
-	HasilAlokasi    string              `json:"hasilAlokasi"`
+	StatusLabscale  string              `json:"statusLabscale"` 
 	HasilScaleUp    string              `json:"hasilScaleUp"`
 	Products        []ProductStatusItem `json:"products"`
 	CreatedAt       string              `json:"createdAt"`
@@ -105,12 +105,12 @@ type DashboardPMRow struct {
 	NoBatchMaterial string              `json:"noBatchMaterial"`
 	StatusProject   string              `json:"statusProject"`
 	HasilPM         string              `json:"hasilPM"`
-	HasilAlokasi    string              `json:"hasilAlokasi"`
 	HasilTrial      string              `json:"hasilTrial"`
 	Products        []ProductStatusItem `json:"products"`
 	CreatedAt       string              `json:"createdAt"`
 	UpdatedAt       string              `json:"updatedAt"`
 }
+
 
 type ProductStatusItem struct {
 	KodeProduk string `json:"kodeProduk"`
@@ -151,13 +151,13 @@ func isCtxError(err error) bool {
 }
 
 type dashboardTableParams struct {
-	page         int
-	limit        int
-	typ          string
-	status       string
-	manufacture  string
-	sortBy       string
-	sortOrder    string
+	page        int
+	limit       int
+	typ         string
+	status      string
+	manufacture string
+	sortBy      string
+	sortOrder   string
 }
 
 func parseDashboardTableParams(c *gin.Context) (dashboardTableParams, string) {
@@ -448,7 +448,12 @@ func dashboardLabscaleStatus(products []ProductStatusItem) string {
 			return "Release"
 		}
 	}
-	return "On Progress"
+	for _, p := range products {
+		if p.Status == "Reject" {
+			return "Reject"
+		}
+	}
+	return "On Progress" // untuk N/A dan status kosong
 }
 
 func (h *DashboardHandler) GetDashboard(c *gin.Context) {
@@ -579,19 +584,17 @@ func (h *DashboardHandler) getRMSummary(ctx context.Context, from, to time.Time)
 	var analisa, labscale, scaleUp CardStat
 	analisa.Total, labscale.Total, scaleUp.Total = total, total, total
 
+	// Cek status Labscale dengan tegas
 	labscaleResult := func(st []string) string {
 		if len(st) == 0 {
 			return ""
 		}
-		hasRelease, hasReject, hasProgress := false, false, false
+		hasRelease, hasReject := false, false
 		for _, s := range st {
-			switch s {
-			case "Release":
+			if s == "Release" {
 				hasRelease = true
-			case "Reject":
+			} else if s == "Reject" {
 				hasReject = true
-			default:
-				hasProgress = true
 			}
 		}
 		if hasRelease {
@@ -600,45 +603,52 @@ func (h *DashboardHandler) getRMSummary(ctx context.Context, from, to time.Time)
 		if hasReject {
 			return "Reject"
 		}
-		if hasProgress {
-			return "On Progress"
-		}
-		return ""
+		return "" // Menangkap N/A, On Progress, dan string kosong
 	}
 
 	for _, r := range statRows {
-		switch r.rmStatus {
-		case "Release":
+		// ==============================
+		// 1. KARTU ANALISA RM
+		// ==============================
+		if r.rmStatus == "Release" {
 			analisa.Released++
-		case "Reject":
+		} else if r.rmStatus == "Reject" {
 			analisa.Rejected++
-		default:
+		} else {
 			analisa.BelumRelease++
 		}
 
-		lsStatus := labscaleResult(r.productStatus)
-		switch {
-		case lsStatus == "Release":
-			labscale.Released++
-		case lsStatus == "Reject":
-			labscale.Rejected++
-		case lsStatus == "On Progress":
-			labscale.BelumRelease++
-		default:
-			if r.rmStatus == "Reject" {
-				labscale.Rejected++
+		// ==============================
+		// 2. KARTU STATUS LABSCALE
+		// ==============================
+		if r.rmStatus == "Reject" {
+			labscale.Rejected++ // Tidak lanjut
+		} else if r.rmStatus == "On Progress" || r.rmStatus == "" {
+			labscale.BelumRelease++ // Belum lanjut
+		} else {
+			// Jika Analisa sudah Release, cek isi produknya
+			lsStatus := labscaleResult(r.productStatus)
+			if lsStatus == "Release" {
+				labscale.Released++
+			} else if lsStatus == "Reject" {
+				labscale.Rejected++ // Murni reject di labscale
 			} else {
-				labscale.BelumRelease++
+				labscale.BelumRelease++ // Kosong / N/A / On Progress di labscale
 			}
 		}
 
-		switch r.scaleUpStatus {
-		case "Release":
-			scaleUp.Released++
-		case "Reject":
-			scaleUp.Rejected++
-		default:
-			if r.rmStatus == "Reject" || lsStatus == "Reject" {
+		// ==============================
+		// 3. KARTU STATUS SCALE UP
+		// ==============================
+		if r.rmStatus == "Reject" || labscaleResult(r.productStatus) == "Reject" {
+			scaleUp.Rejected++ // Tidak lanjut (dari analisa atau labscale)
+		} else if r.rmStatus == "On Progress" || r.rmStatus == "" || labscaleResult(r.productStatus) == "" || labscaleResult(r.productStatus) == "On Progress" {
+			scaleUp.BelumRelease++ // Belum lanjut karena tahap sebelumnya belum kelar
+		} else {
+			// Tahap sebelumnya sudah Release (Analisa Release & Labscale Release)
+			if r.scaleUpStatus == "Release" {
+				scaleUp.Released++
+			} else if r.scaleUpStatus == "Reject" {
 				scaleUp.Rejected++
 			} else {
 				scaleUp.BelumRelease++
@@ -685,15 +695,15 @@ func (h *DashboardHandler) getPMSummary(ctx context.Context, from, to time.Time)
 			analisa.BelumRelease++
 		}
 
-		switch trialHasil {
-		case "MS":
-			trial.Released++
-		case "TMS":
+		if pmStatus == "Reject" {
 			trial.Rejected++
-		default:
-			if pmStatus == "Reject" {
+		} else {
+			switch trialHasil {
+			case "MS":
+				trial.Released++
+			case "TMS":
 				trial.Rejected++
-			} else {
+			default:
 				trial.BelumRelease++
 			}
 		}
@@ -765,7 +775,7 @@ func (h *DashboardHandler) getDashboardTable(
 				NoBatchMaterial: u.noBatchMaterial,
 				StatusProject:   u.statusProject,
 				HasilRM:         u.hasilAnalisa,
-				HasilAlokasi:    dashboardLabscaleStatus(products),
+				StatusLabscale:  dashboardLabscaleStatus(products),
 				HasilScaleUp:    u.hasilScaleUp,
 				Products:        products,
 				CreatedAt:       u.createdAt,
@@ -780,7 +790,6 @@ func (h *DashboardHandler) getDashboardTable(
 				NoBatchMaterial: u.noBatchMaterial,
 				StatusProject:   u.statusProject,
 				HasilPM:         u.hasilAnalisa,
-				HasilAlokasi:    dashboardLabscaleStatus(products),
 				HasilTrial:      u.hasilScaleUp,
 				Products:        products,
 				CreatedAt:       u.createdAt,

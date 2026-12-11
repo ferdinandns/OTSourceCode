@@ -26,7 +26,7 @@ interface DashboardRMRow {
   noBatchMaterial: string
   statusProject: string
   hasilRM: string
-  hasilAlokasi: string
+  statusLabscale: string
   hasilScaleUp: string
   products: ProductStatusItem[]
   createdAt: string
@@ -41,7 +41,6 @@ interface DashboardPMRow {
   noBatchMaterial: string
   statusProject: string
   hasilPM: string
-  hasilAlokasi: string
   hasilTrial: string
   products: ProductStatusItem[]
   createdAt: string
@@ -977,8 +976,8 @@ function EmptyRow({ colSpan }: { colSpan: number }) {
 
 const VISIBLE_ROWS = 10
 
-const RM_HEADERS = ["No (RM)", "Nama Material", "Manufacture", "No Batch", "Status Project", "Hasil RM", "Hasil Alokasi Produk", "Hasil Scale Up"]
-const PM_HEADERS = ["No (PM)", "Nama Material", "Manufacture", "No Batch", "Status Project", "Hasil PM", "Hasil Alokasi Produk", "Hasil Trial Mesin"]
+const RM_HEADERS = ["No (RM)", "Nama Material", "Manufacture", "No Batch", "Status Project", "Hasil RM", "Status Labscale", "Hasil Scale Up"]
+const PM_HEADERS = ["No (PM)", "Nama Material", "Manufacture", "No Batch", "Status Project", "Hasil PM", "Hasil Trial Mesin"]
 
 function TableSection({
   activeTab,
@@ -1112,9 +1111,7 @@ function TableSection({
                     <td className="px-4 py-2.5 text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">{row.noBatchMaterial || "—"}</td>
                     <td className="px-4 py-2.5 text-center"><StatusBadge value={row.statusProject} map={BADGE_STATUS_PROJECT} /></td>
                     <td className="px-4 py-2.5 text-center"><StatusBadge value={row.hasilRM} map={BADGE_STATUS_RM} /></td>
-                    <td className="px-4 py-2.5 text-center">
-                      <ProductCountButton products={row.products} onClick={() => onProductClick(row.products)} />
-                    </td>
+                    <td className="px-4 py-2.5 text-center"><StatusBadge value={row.statusLabscale} map={BADGE_STATUS_RM} /></td>
                     <td className="px-4 py-2.5 text-center"><StatusBadge value={row.hasilScaleUp} map={BADGE_STATUS_RM} /></td>
                   </tr>
                 ))
@@ -1132,9 +1129,6 @@ function TableSection({
                     <td className="px-4 py-2.5 text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">{row.noBatchMaterial || "—"}</td>
                     <td className="px-4 py-2.5 text-center"><StatusBadge value={row.statusProject} map={BADGE_STATUS_PROJECT} /></td>
                     <td className="px-4 py-2.5 text-center"><StatusBadge value={row.hasilPM} map={BADGE_STATUS_RM} /></td>
-                    <td className="px-4 py-2.5 text-center">
-                      <ProductCountButton products={row.products} onClick={() => onProductClick(row.products)} />
-                    </td>
                     <td className="px-4 py-2.5 text-center"><StatusBadge value={row.hasilTrial} map={BADGE_HASIL} /></td>
                   </tr>
                 ))
